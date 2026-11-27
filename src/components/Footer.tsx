@@ -26,6 +26,7 @@ export function Footer() {
     { href: '/achievements', label: 'Achievements' },
     { href: '/posts', label: 'Posts' },
     { href: '/contact', label: 'Contact' },
+    { href: '/docs/api', label: 'API Docs' },
   ];
 
   return (
