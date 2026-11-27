@@ -2,13 +2,17 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
+import { Turnstile } from "@/components/Turnstile";
 
 const AdminLoginPage = () => {
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [widgetKey, setWidgetKey] = useState(0);
   const router = useRouter();
   
   // Only create client on mount to avoid SSR issues
@@ -41,6 +45,11 @@ const AdminLoginPage = () => {
     e.preventDefault();
     if (!supabase) return;
 
+    if (turnstileSiteKey && !captchaToken) {
+      setError("Please complete the bot verification first.");
+      return;
+    }
+
     setLoading(true);
     setError("");
 
@@ -48,10 +57,14 @@ const AdminLoginPage = () => {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password: password,
+        options: captchaToken ? { captchaToken } : undefined,
       });
 
       if (error) {
         setError(error.message);
+        // Tokens are single-use: force a fresh challenge for the next try.
+        setCaptchaToken(null);
+        setWidgetKey((k) => k + 1);
         return;
       }
 
@@ -200,6 +213,18 @@ const AdminLoginPage = () => {
             </div>
           </div>
 
+          {turnstileSiteKey && (
+            <div className="form-group">
+              <Turnstile
+                key={widgetKey}
+                siteKey={turnstileSiteKey}
+                onToken={setCaptchaToken}
+                onExpire={() => setCaptchaToken(null)}
+                theme="dark"
+              />
+            </div>
+          )}
+
           {error && (
             <div className="error-message">
               <span className="error-icon">⚡</span>
@@ -209,8 +234,8 @@ const AdminLoginPage = () => {
 
           <button
             type="submit"
-            disabled={loading || !email || !password}
-            className={`submit-button ${loading || !email || !password ? 'disabled' : ''}`}
+            disabled={loading || !email || !password || (!!turnstileSiteKey && !captchaToken)}
+            className={`submit-button ${loading || !email || !password || (!!turnstileSiteKey && !captchaToken) ? 'disabled' : ''}`}
           >
             {loading && <div className="spinner"></div>}
             <span className="button-text">
